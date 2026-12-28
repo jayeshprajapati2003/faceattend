@@ -5,7 +5,6 @@ const say=t=>{$('msg').textContent=t;$('msg').hidden=!t;clearTimeout(tm);tm=setT
 const busy=async t=>{$('bz').hidden=!t;$('bz').lastChild.textContent=t;await new Promise(r=>setTimeout(r,60))};
 const db=new Promise((ok,no)=>{const r=indexedDB.open('fa',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=no});
 const io=async(k,v)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('kv',v===undefined?'readonly':'readwrite'),s=t.objectStore('kv'),r=v===undefined?s.get(k):s.put(v,k);t.oncomplete=()=>ok(r.result);t.onerror=no})};
-const save=async()=>{await io('S',S);await io('H',H);await io('C',C)};
 const hash=async p=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p)))].join('.');
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 async function canvasOf(f){const b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,2000/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c}
@@ -20,11 +19,11 @@ async function faces(c){const out=[],W=c.width,H_=c.height;
 // closest pairs first; one student can match only one face
 function match(fs){const p=[];fs.forEach((f,i)=>S.forEach(s=>{const d=Math.min(...s.d.map(v=>faceapi.euclideanDistance(f.d,v)));if(d<=C.t)p.push([d,i,s.id])}));
  const F={},used=new Set();p.sort((a,b)=>a[0]-b[0]).forEach(([d,i,id])=>{if(!F[i]&&!used.has(id)){F[i]=id;used.add(id)}});return F}
-async function enroll(files){const name=$('nm').value.trim(),id=$('rl').value.trim();if(!name||!id)return say('Enter name and roll number first');if(!ready)return say('Models are still loading');
+async function enroll(files){const name=$('nm').value.trim(),id=$('rl').value.trim();if(!name||!id)return say('Enter name and roll number first');const spw=$('sp').value;if(!$('ok').checked)return say('Tick the student consent box first');if(spw&&!strong(spw))return;if(!ready)return say('Models are still loading');
  const old=S.find(s=>s.id===id);if(old&&old.name!==name)return say('This roll number belongs to '+old.name);
  const s=old||{id,name,d:[],img:''};let n=0;await busy('Reading photos…');
  for(const f of files){const c=await canvasOf(f),r=await find(c);if(r.length!==1)continue;const b=r[0].detection.box,t=document.createElement('canvas');t.width=t.height=96;t.getContext('2d').drawImage(c,b.x,b.y,b.width,b.height,0,0,96,96);s.img=s.img||t.toDataURL('image/jpeg');s.d.push(Array.from(r[0].descriptor));n++}
- if(!n)return say('Not saved: each photo must show exactly one clear face');if(!old)S.push(s);await save();draw();say(`${name}: ${n} photo(s) saved, ${s.d.length} total`)}
+ if(!n)return say('Not saved: each photo must show exactly one clear face');if(!old)S.push(s);if(spw)await setAuth(s,spw);await save();draw();say(`${name}: ${n} photo(s) saved, ${s.d.length} total`)}
 async function take(files){if(!ready)return say('Models are still loading');if(!S.length)return say('Add students first');
  const sub=$('sb').value.trim()||'General',date=$('dt').value||today();cur={sub,date,p:{},pics:[]};S.forEach(s=>cur.p[s.id]='A');let n=0;
  for(const f of files){await busy('Scanning faces… please wait');const c=await canvasOf(f),fs=await faces(c),F=match(fs),g=c.getContext('2d');n+=fs.length;g.lineWidth=c.width/300;g.font=`bold ${c.width/55}px sans-serif`;
@@ -52,9 +51,9 @@ function draw(){const y=scrollY,m=$('m');
  else if(tab==='Take'){const n=cur?num(cur.p):0,p=S.length?100*n/S.length:0;
   m.innerHTML=`<div class="card"><h3>New session</h3><input id="sb" placeholder="Subject" value="${esc(cur?.sub||'')}"><input id="dt" type="date" value="${cur?.date||today()}">${file('take','📷 Take class photo',1)}${file('take','🖼️ Choose from gallery')}<small>Tip: bright light, everyone facing the camera.</small></div>`+(cur?`<div class="card"><div class="ring" style="background:conic-gradient(var(--ok) ${p}%,var(--no) 0)"><b>${n}/${S.length}</b></div><p class="empty">${n} present · ${S.length-n} absent</p><div id="pv"></div></div>
   <div class="card">${search}<div class="two"><button class="alt" data-a="all" data-i="P">All present</button><button class="alt" data-a="all" data-i="A">All absent</button></div>${S.map(s=>row(s,'',`<button class="${cur.p[s.id]||'A'}" data-a="flip" data-i="${esc(s.id)}">${cur.p[s.id]==='P'?'Present':'Absent'}</button>`)).join('')}<button data-a="keep">✔ Save attendance</button></div>`:'');cur?.pics.forEach(c=>$('pv').append(c))}
- else if(tab==='Students')m.innerHTML=`<div class="card"><h3>Add student</h3><input id="rl" placeholder="Roll number"><input id="nm" placeholder="Student name"><div class="two">${file('add','📷 Camera',1)}${file('add','🖼️ 3–5 photos')}</div><small>Same roll number again adds more photos.</small></div><div class="card"><h3>${S.length} students</h3>${S.length?search:'<div class="empty">No students yet.</div>'}${S.map(s=>row(s,`<br><small>${s.d.length} photo(s) · ${pct(s.id)}%</small>${bar(pct(s.id))}`,`<button class="red" data-a="del" data-i="${esc(s.id)}">✕</button>`)).join('')}</div>`;
+ else if(tab==='Students')m.innerHTML=`<div class="card"><h3>Add student</h3><input id="rl" placeholder="Roll number"><input id="nm" placeholder="Student name"><input id="sp" type="password" placeholder="Student login password (6+)" autocomplete="off"><label><input type="checkbox" id="ok" style="width:auto"> <small>Student agrees to face data being stored</small></label><div class="two">${file('add','📷 Camera',1)}${file('add','🖼️ 3–5 photos')}</div><small>Same roll number again adds more photos.</small></div><div class="card"><h3>${S.length} students</h3>${S.length?search:'<div class="empty">No students yet.</div>'}${S.map(s=>row(s,`<br><small>${s.d.length} photo(s) · ${pct(s.id)}%</small>${bar(pct(s.id))}`,`<button class="alt" data-l="sp" data-i="${esc(s.id)}">${s.auth?'🔑':'Set 🔑'}</button><button class="red" data-a="del" data-i="${esc(s.id)}">✕</button>`)).join('')}</div>`;
  else if(tab==='History')m.innerHTML=`<div class="card"><h3>Attendance history</h3><button data-a="csv">⬇ Export CSV (Excel)</button>${H.map(session).reverse().join('')||'<div class="empty">No records yet.</div>'}</div>`;
- else m.innerHTML=`<div class="card"><h3>Match strictness: ${C.t}</h3><input type="range" min="0.35" max="0.6" step="0.01" value="${C.t}" data-f="tol"><small>Lower is stricter.</small></div><div class="card"><h3>Teacher PIN</h3><input id="pn" type="password" inputmode="numeric" placeholder="New PIN (empty = no lock)"><button data-a="pin">Save PIN</button></div><div class="card"><h3>Data</h3><button class="alt" data-a="bak">Backup</button><label class="file alt">Restore<input hidden type="file" accept=".json" data-f="res"></label><button class="red" data-a="wipe">Delete all data</button></div>`;
+ else m.innerHTML=`<div class="card"><h3>Match strictness: ${C.t}</h3><input type="range" min="0.35" max="0.6" step="0.01" value="${C.t}" data-f="tol"><small>Lower is stricter.</small></div><div class="card"><h3>Account</h3><input id="np" type="password" placeholder="New teacher password"><button data-l="pw">Change password</button><button class="alt" data-l="out">Log out</button></div><div class="card"><h3>Data</h3><button class="alt" data-l="bak">Encrypted backup</button><label class="file alt">Restore<input hidden type="file" accept=".json" data-f="res"></label><button class="red" data-a="wipe">Delete all data</button></div>`;
  if($('q')){$('q').value=Q;filter()}scrollTo(0,y)}
 document.oninput=e=>{const{id,value}=e.target;if(id==='q'){Q=value.toLowerCase();filter()}if(cur&&id==='sb')cur.sub=value.trim()||'General';if(cur&&id==='dt')cur.date=value||today()};
 document.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=b.dataset.i;
@@ -62,17 +61,12 @@ document.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;con
  if(a==='all')S.forEach(s=>cur.p[s.id]=i);
  if(a==='flip'){cur.p[i]=cur.p[i]==='P'?'A':'P'}
  if(a==='keep'){const k=H.findIndex(h=>h.date===cur.date&&h.sub===cur.sub);if(k>=0&&!confirm('Replace the saved record for this date and subject?'))return;const r={date:cur.date,sub:cur.sub,p:cur.p};k>=0?H[k]=r:H.push(r);await save();cur=null;say('Attendance saved')}
- if(a==='del'&&confirm('Delete this student?')){S=S.filter(s=>s.id!==i);await save()}
+ if(a==='del'&&confirm('Delete this student?')){S=S.filter(s=>s.id!==i);H.forEach(h=>delete h.p[i]);await save()}
  if(a==='open'){cur={...H[i],p:{...H[i].p},pics:[]};tab='Take'}
  if(a==='rm'&&confirm('Delete this record?')){H.splice(i,1);await save()}
- if(a==='csv')return csv();if(a==='bak')return dl('faceattend-backup.json',JSON.stringify({S,H}));
- if(a==='pin'){C.pin=$('pn').value?await hash($('pn').value):'';await save();say('PIN updated')}
+ if(a==='csv')return csv();
  if(a==='wipe'&&confirm('Delete ALL students and records?')){S=[];H=[];await save()}
  draw()};
 document.onchange=async e=>{const t=e.target,k=t.dataset.f;if(!k)return;try{
- if(k==='tol'){C.t=+t.value;await save();draw()}else if(k==='res'){const d=JSON.parse(await t.files[0].text());if(!Array.isArray(d.S)||!Array.isArray(d.H))throw Error('Not a backup file');S=d.S;H=d.H;await save();draw();say('Backup restored')}
+ if(k==='tol'){C.t=+t.value;await save();draw()}else if(k==='res')await restore(t.files[0]);
  else await(k==='add'?enroll:take)([...t.files])}catch(x){say('Error: '+x.message)}finally{busy('')}t.value=''};
-(async()=>{S=await io('S')||[];H=await io('H')||[];C=await io('C')||C;
- if(C.pin){let p;do{p=prompt('Teacher PIN')}while(p===null||await hash(p)!==C.pin)}draw();
- navigator.serviceWorker?.register('sw.js');
- try{for(const n of ['ssdMobilenetv1','faceLandmark68Net','faceRecognitionNet'])await faceapi.nets[n].loadFromUri(M);ready=true;$('st').textContent='● Ready'}catch(x){$('st').textContent='Offline';say('Models could not load. Connect to internet once and reopen.')}})();

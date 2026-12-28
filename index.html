@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FaceAttend</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' https://cdn.jsdelivr.net 'unsafe-eval';connect-src 'self' https://cdn.jsdelivr.net data: blob:;img-src 'self' data: blob:;style-src 'self' 'unsafe-inline';worker-src 'self' blob:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FaceAttend</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#4338ca">
 <style>
 :root{--bg:#f4f5fb;--card:#fff;--tx:#111827;--mu:#6b7280;--ln:#e5e7eb;--pr:#4f46e5;--ok:#059669;--no:#e11d48}
@@ -21,6 +21,6 @@ nav{position:fixed;bottom:10px;left:10px;right:10px;max-width:600px;margin:auto;
 nav button{background:none;color:var(--mu);margin:0;padding:7px 0;font-size:11px}nav button.on{background:#4f46e51c;color:var(--pr)}nav svg{display:block;margin:0 auto 2px}
 #msg{position:fixed;bottom:96px;left:20px;right:20px;background:#111827;color:#fff;padding:13px 16px;border-radius:14px;font-size:14px;z-index:5}
 #bz{position:fixed;inset:0;background:#0b0f1ad9;color:#fff;display:grid;place-content:center;justify-items:center;gap:16px;z-index:9}#bz[hidden],#msg[hidden]{display:none}#bz i{width:54px;height:54px;border:5px solid #fff3;border-top-color:#a78bfa;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
-</style></head><body>
+nav[hidden]{display:none}</style></head><body>
 <header><img src="icon.png" alt=""><h1>FaceAttend</h1><span id="st">Loading AI…</span></header><main id="m"></main><div id="msg" hidden></div><div id="bz" hidden><i></i><span></span></div><nav id="n"></nav>
-<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script><script src="app.js"></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script><script src="app.js"></script><script src="auth.js"></script></body></html>
