@@ -9,13 +9,16 @@ async function setAuth(s,pw){const salt=rnd(16);s.auth={salt:[...salt],key:[...n
 const report=s=>({id:s.id,name:s.name,r:H.filter(h=>h.p[s.id]).map(h=>({date:h.date,sub:h.sub,st:h.p[s.id]}))});
 // teacher vault holds everything; each student gets only their own record, under their own password
 async function save(){const U={};for(const s of S)if(s.auth){const k=await crypto.subtle.importKey('raw',new Uint8Array(s.auth.key),'AES-GCM',false,['encrypt']);U[s.id]={salt:s.auth.salt,...await seal(k,report(s))}}await io('V',{salt:SALT,...await seal(K,{S,H,C})});await io('U',U)}
-function screen(html){$('n').hidden=true;$('m').innerHTML=`<div class="card">${html}</div><div class="card"><h3>🔒 Privacy</h3><small>Face data and attendance stay on this phone, encrypted. Nothing is uploaded. A student sees only their own record.</small></div>`}
-const pass=(id,label)=>`<input id="${id}" type="password" placeholder="${label}" autocomplete="off">`;
-async function login(role='t'){const v=await io('V');
- if(!v){const old=await io('C');return screen(`<h3>Create teacher account</h3>${old?.pin?pass('op','Current app PIN'):''}${pass('p1','New password (6+ characters)')}${pass('p2','Repeat password')}<button data-l="setup">Create account</button><small>If you forget this password the data cannot be recovered.</small>`)}
- screen(`<div class="two"><button class="${role==='t'?'':'alt'}" data-l="role" data-r="t">👩‍🏫 Teacher</button><button class="${role==='s'?'':'alt'}" data-l="role" data-r="s">🎓 Student</button></div>${role==='s'?'<input id="lr" placeholder="Roll number">':''}${pass('lp','Password')}<button data-l="in" data-r="${role}">Log in</button>`)}
-const enter=()=>{$('n').hidden=false;tab='Home';last=Date.now();draw()};
-function studentView(){const n=me.r.filter(x=>x.st==='P').length,p=me.r.length?Math.round(100*n/me.r.length):0,subs=[...new Set(me.r.map(x=>x.sub))];
+async function newPin(s){s.pin=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);await setAuth(s,s.pin)}
+const pass=(id,label,num)=>`<input id="${id}" type="password" placeholder="${label}" autocomplete="off"${num?' inputmode="numeric"':''}>`;
+function screen(html){$('n').hidden=true;$('lo').hidden=true;$('m').innerHTML=`<div class="card">${html}</div><p class="empty">🔒 Data stays encrypted on this phone</p>`}
+async function login(role){const v=await io('V'),back='<button class="alt" data-l="role" data-r="">← Back</button>';
+ if(!role)return screen(`<h3>Welcome! Who are you?</h3><button class="big" data-l="role" data-r="t">👩‍🏫 Teacher Login</button><button class="big alt" data-l="role" data-r="s">🎓 Student Login</button>`);
+ if(role==='s')return screen(v?`<h3>🎓 Student Login</h3><input id="lr" placeholder="Roll number">${pass('lp','6-digit PIN',1)}<button data-l="in" data-r="s">Log in</button><small>Ask your teacher for your PIN.</small>${back}`:`<h3>🎓 Student Login</h3><p>Your teacher has to set up the app first.</p>${back}`);
+ if(v)return screen(`<h3>👩‍🏫 Teacher Login</h3>${pass('lp','Password')}<button data-l="in" data-r="t">Log in</button>${back}`);
+ const old=await io('C');screen(`<h3>👩‍🏫 Create teacher password</h3><small>Only needed the first time.</small>${old?.pin?pass('op','Current app PIN'):''}${pass('p1','New password (6+ characters)')}${pass('p2','Repeat password')}<button data-l="setup">Create and continue</button><small>If forgotten, the data cannot be recovered.</small>${back}`)}
+const enter=()=>{$('n').hidden=false;$('lo').hidden=false;tab='Home';last=Date.now();draw()};
+function studentView(){$('lo').hidden=false;const n=me.r.filter(x=>x.st==='P').length,p=me.r.length?Math.round(100*n/me.r.length):0,subs=[...new Set(me.r.map(x=>x.sub))];
  $('m').innerHTML=`<div class="card"><h3>${esc(me.name)} · Roll ${esc(me.id)}</h3><div class="ring" style="background:conic-gradient(var(--ok) ${p}%,var(--no) 0)"><b>${p}%</b></div><p class="empty">${n} of ${me.r.length} sessions present${me.r.length&&p<75?' · below 75%':''}</p></div>
  <div class="card"><h3>Subject wise</h3>${subs.map(s=>{const a=me.r.filter(x=>x.sub===s),v=Math.round(100*a.filter(x=>x.st==='P').length/a.length);return `<div class="row"><div>${esc(s)} <small>${v}%</small>${bar(v)}</div></div>`}).join('')||'<div class="empty">No records yet.</div>'}</div>
  <div class="card"><h3>History</h3>${me.r.map(x=>`<div class="row"><div>${esc(x.date)}<br><small>${esc(x.sub)}</small></div><b>${x.st==='P'?'✅ Present':'❌ Absent'}</b></div>`).reverse().join('')}<button data-l="mycsv">⬇ Download my record</button><button class="alt" data-l="out">Log out</button></div>`}
@@ -30,7 +33,7 @@ async function act(b){const a=b.dataset.l,v=id=>$(id)?.value||'';
   catch{localStorage.fails=+(localStorage.fails||0)+1;if(+localStorage.fails>=5){localStorage.lock=Date.now()+60000;localStorage.fails=0}return say('Wrong login details')}
   localStorage.fails=0;last=Date.now();return me?studentView():enter()}
  if(a==='mycsv')return dl('my-attendance.csv','\ufeffDate,Subject,Status\n'+me.r.map(x=>`${x.date},"${x.sub.replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}",${x.st}`).join('\n'));
- if(a==='sp'){const s=S.find(x=>x.id===b.dataset.i),p=prompt('New password for '+s.name+' (6+ characters)');if(p&&strong(p)){await setAuth(s,p);await save();say('Student password set');draw()}}
+ if(a==='sp'){const s=S.find(x=>x.id===b.dataset.i);if(!s.pin){await newPin(s);await save()}return alert(`${s.name}\nRoll: ${s.id}\nPIN: ${s.pin}`)}
  if(a==='pw'){if(!strong(v('np')))return;K=await derive(v('np'),SALT=rnd(16));await save();say('Password changed')}
  if(a==='bak'){const x=await io('V');dl('faceattend-backup.json',JSON.stringify({salt:b64(x.salt),iv:b64(x.iv),data:b64(x.data)}))}}
 async function restore(file){const x=JSON.parse(await file.text()),p=prompt('Password of this backup');if(!p)return;const salt=un(x.salt),k=await derive(p,salt),d=await unseal(k,{iv:un(x.iv),data:un(x.data)});K=k;SALT=salt;({S,H,C}=d);await save();draw();say('Backup restored')}
@@ -39,3 +42,4 @@ for(const t of ['click','input','change'])document.addEventListener(t,()=>last=D
 setInterval(()=>{if((K||me)&&Date.now()-last>3e5)location.reload()},15000);
 (async()=>{await login();navigator.serviceWorker?.register('sw.js');
  try{for(const n of ['ssdMobilenetv1','faceLandmark68Net','faceRecognitionNet'])await faceapi.nets[n].loadFromUri(M);ready=true;$('st').textContent='● Ready'}catch{$('st').textContent='Offline';say('Models could not load. Connect to internet once and reopen.')}})();
+document.addEventListener('keydown',e=>{if(e.key==='Enter')document.querySelector('[data-l=in],[data-l=setup]')?.click()});
